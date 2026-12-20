@@ -117,6 +117,12 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
         """How often a stem is seen on its own: the bare word, or a verb's infinitive."""
         return count(realise(stem, ["mAQ"])) if kind == "V" else count(stem)
 
+    def mostly_lower(forms):
+        """Are the forms, leaving out abbreviations (UCLA), mostly lower case?"""
+        forms = [f for f in forms if not abbreviation(f)]
+        n = sum(freq[f][0] for f in forms)
+        return n > 0 and sum(freq[f][3] for f in forms) >= 0.8 * n
+
     def inflected_form(w):
         """Is w better read as another stem plus an ending (kitabı, yerlə)?
         Verb readings count only for known verbs (barmaq is not bar + maq)."""
@@ -180,7 +186,9 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
             continue
         if len([f for f in forms if f != stem]) >= 3 or inf in aspell:
             verbs.add(stem)
-    verbs |= {"et", "get"}
+    # et and get change to ed-, ged- before a vowel; ed and ged are not verbs
+    # of their own (edmək is a misspelling of etmək)
+    verbs = (verbs - {"ed", "ged"}) | {"et", "get"}
 
     # ---- nouns and other nominals
     why = {}  # stem -> why it is in or out, for --why and decisions.tsv
@@ -195,8 +203,7 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
         # many forms written in lower case (at, ip, uc), up to four letters at
         # least 10 times in 5 articles
         if len(stem) <= 2 and stem not in aspell and stem not in stop and not (
-                n >= 300 and docs >= 150 and len(inflected) >= 10
-                and sum(freq[f][3] for f in inflected) >= 0.8 * sum(freq[f][0] for f in inflected)):
+                n >= 300 and docs >= 150 and len(inflected) >= 10 and mostly_lower(inflected)):
             why[stem] = "out: two letters, not in the lists"
             continue
         need_bare, need_docs = (10, 5) if len(stem) <= 4 else (5, 3)
@@ -300,13 +307,16 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
             alt = base[:-1] + ("y" if base[-1] == "k" else "ğ")
         else:  # fikir -> fikr
             alt = base[:-2] + base[-1]
-        # not when the other form is a word of its own (əsr is not from əsir)
-        if alt in nouns or count(alt) > max(2, 0.01 * count(base)):
+        # not when the other form is a word of its own (əsr is not from əsir);
+        # fikr, seen 21 times beside fikir's 4,862, is not
+        if count(alt) > max(2, 0.2 * count(base)):
             continue
         # the alternant must be attested more than the regular vowel forms
         regular = sum(n for f, n in ev.get(("N", base), {}).items() if f != base and f[len(base):len(base) + 1] in VOWELS)
         if sum(forms.values()) > regular:
             alternating[base] = alt
+    # the alternant takes only vowel-initial endings (fikri, not fikr)
+    nouns -= set(alternating.values())
 
     # ---- every stem with the endings it takes: all of them, only those
     # starting with a consonant (çörək, et) or only those starting with a

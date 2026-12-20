@@ -180,6 +180,10 @@ def verbal_chains():
                 continue
             for ch in nominal_chains(with_copula=False, with_ki=False):
                 chains.append(m + [part] + ch)
+            # and the copula: gələndir, çəkilişidir, yaşayanlardır
+            for ch in ([], ["lAr"], ["(s)I"], ["lAr", "(s)I"]):
+                for cop in ("dIr", "dIrlAr"):
+                    chains.append(m + [part] + ch + [cop])
         # converbs
         for cv in ("(y)ArAQ", "(y)ArkAn", "(y)IncA", "dIQcA", "dIQdA", "dIQdAn", "dAn"):
             chains.append(m + [cv])

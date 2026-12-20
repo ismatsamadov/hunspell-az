@@ -5,9 +5,6 @@ enough for the whole corpus.  This runs the hunspell command on a sample of
 corpus words and on a list of words with known answers, and reports every
 word where Hunspell and evaluate.py disagree.
 
-The hunspell command cuts the dot off a word, so abbreviations (prof.) are
-not among the test words: Hunspell itself looks them up with the dot.
-
 Usage: python3 check_hunspell.py OUTDIR/az_AZ work/freq.tsv
 """
 import os
@@ -27,8 +24,17 @@ PROBES = [
     ("Bakı", True), ("Bakının", True), ("BAKI", True), ("BAKININ", True), ("naxçıvan", False),
     ("Azərbaycan", True), ("AZƏRBAYCAN", True), ("İstanbul", True), ("KİTAB", True),
     ("Kitab", True), ("QIZ", True), ("AMEA", True), ("XIX", True), ("BMT-nin", True),
+    ("ABŞ-da", True), ("XIX-cu", True), ("km-dən", True), ("prof.", True), ("kitab.", True),
+    ("nin", True), ("lar", True), ("sosial-iqtisadi", True),
     ("tehsil", False), ("kitabılar", False), ("etmisdir", False), ("edmək", False),
     ("azerbaycan", False), ("həyati", True), ("çəkilişidir", True),
+]
+
+
+# misspelling, the first suggestion Hunspell must give
+SUGGEST = [
+    ("tehsil", "təhsil"), ("mekteb", "məktəb"), ("hokumet", "hökumət"), ("gelecekde", "gələcəkdə"),
+    ("prezdent", "prezident"), ("yazilmisdir", "yazılmışdır"), ("kitabılar", "kitablar"),
 ]
 
 
@@ -80,7 +86,20 @@ def main(dic, freq_path, size=6000):
     wrong = [f"{w} ({'should pass' if want else 'should fail'})"
              for w, want in PROBES if (w not in rejected) != want]
     print(f"probe words right: {len(PROBES) - len(wrong)} of {len(PROBES)}", " ".join(wrong))
-    return not wrong
+    # suggestions: the right word first, and no suffix split off (kitabı lar)
+    env = dict(os.environ, LC_ALL="en_US.UTF-8")
+    out = subprocess.run(["hunspell", "-d", dic, "-i", "utf-8", "-a"], input="\n".join(w for w, _ in SUGGEST) + "\n",
+                         capture_output=True, text=True, env=env, check=True).stdout
+    got = {}
+    for line in out.split("\n"):
+        if line.startswith("& "):
+            head, _, sugs = line.partition(": ")
+            got[head.split()[1]] = sugs.split(", ")
+    bad = [f"{w} -> {got.get(w, ['-'])[0]} (want {want})" for w, want in SUGGEST if got.get(w, [""])[0] != want]
+    split = [s for sugs in got.values() for s in sugs if " " in s and s.split()[-1] in ("lar", "lər", "ları", "nin", "nın")]
+    print(f"suggestions right: {len(SUGGEST) - len(bad)} of {len(SUGGEST)}", " ".join(bad),
+          f"split-off suffixes suggested: {split}" if split else "")
+    return not wrong and not bad and not split
 
 
 if __name__ == "__main__":

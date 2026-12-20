@@ -19,6 +19,8 @@ LINK = re.compile(r"\[\[(?:[^\[\]|]*\|)?([^\[\]]*)\]\]")
 EXTLINK = re.compile(r"\[(?:https?:)?//[^\s\]]+\s*([^\]]*)\]")
 URL = re.compile(r"https?://\S+")
 HEADING = re.compile(r"^=+\s*(.*?)\s*=+\s*$", re.M)
+# bold and italics; removed, not spaced, so ''Coğrafiya''nın stays one word
+EMPHASIS = re.compile(r"'{2,}")
 
 
 def strip_nested(pattern, text):
@@ -42,6 +44,7 @@ def clean(text):
     text = EXTLINK.sub(r"\1", text)
     text = URL.sub(" ", text)
     text = HEADING.sub(r"\1", text)
+    text = EMPHASIS.sub("", text)
     return text
 
 

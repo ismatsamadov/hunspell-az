@@ -29,6 +29,8 @@ CODE = {c: str(i + 1) for i, c in enumerate(CLASSES)}
 FLAG = {("N", "all"): "N", ("N", "cons"): "C", ("N", "vow"): "W",
         ("V", "all"): "V", ("V", "cons"): "D", ("V", "vow"): "E"}
 NEEDAFFIX = "ZZ"
+HYPHEN = "HY"  # suffixes after a hyphen: BMT-nin, XIX-cu, km-dən
+NOSUGGEST = "NS"  # accepted, never suggested
 
 
 def lower_az(word):
@@ -95,6 +97,26 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
 
     end = {k: {c: endings(k, c) for c in CLASSES} for k in "NV"}
     maxend = max(len(e) for k in end for c in end[k] for e in end[k][c])
+
+    # suffixes written after a hyphen on abbreviations, Roman numerals and
+    # units (BMT-nin, ABŞ-a, XIX-cu, km-dən).  The hyphen belongs to the
+    # suffix.  Every vowel harmony is allowed, since it follows how the
+    # abbreviation is read.
+    chains = [[c] for c in CASES] + [["lAr"]] + [["lAr", c] for c in CASES]
+    chains += [["(s)I"]] + [["(s)I", c] for c in CASES_AFTER_3SG] + [["dIr"], ["dA", "kI"]]
+    for o in ("cI", "ncI"):
+        chains += [[o], [o, "(s)I"], [o, "dIr"], [o, "lAr"]] + [[o, c] for c in CASES]
+    chains += [["dAk"], ["lI"], ["lIQ"]]  # 2006-dək, 10-lu, 100-lük
+    hyphen_suffixes = sorted("-" + s for s in
+                             {realise(DUMMY[c], ch)[len(DUMMY[c]):] for c in CLASSES for ch in chains} - {""})
+    # Cut off at the hyphen they look like words (2006-cı, BMT-nin), and the
+    # Aspell list has some of them too, but they are not stems.  They stay
+    # words that are never suggested: LibreOffice checks the suffix on its
+    # own after a quote or a percent sign ("Neftçi"-nin, 15%-i).  These few
+    # are words as well: su, un (flour), ün, in (lair), dən (grain), dan
+    # (dawn), sini (tray), dur (stop!).
+    fragments = {s[1:] for s in hyphen_suffixes} - stop - set(LETTERS) - {
+        "su", "un", "ün", "in", "dən", "dan", "sini", "dur"}
 
     def count(w):
         return freq.get(w, (0, 0, 0, 0, 0))[0]
@@ -195,6 +217,9 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
     nouns = set()
     for (kind, stem), forms in ev.items():
         if kind != "N" or len(stem) < 2 or abbreviation(stem) or not word_class(stem):
+            continue
+        if stem in fragments:
+            why[stem] = "out: a suffix written after a hyphen (BMT-nin)"
             continue
         inflected = [f for f in forms if f != stem]
         n, docs, _, low, _ = freq.get(stem, (0, 0, 0, 0, 0))
@@ -436,31 +461,24 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
         return False
 
     extra = sorted(w for w in stop | aspell | set(LETTERS)
-                   if not accepted(w) and (w in stop or marks(w) or not misspelt(w, 50)))
+                   if not accepted(w) and w not in fragments
+                   and (w in stop or marks(w) or not misspelt(w, 50)))
     for w in extra:
         entries[upper_first(w) if proper(w) else w]
-    # suffixes written after a hyphen on numbers and abbreviations (2006-cı,
-    # BMT-nin, ABŞ-a).  Hunspell checks the parts of a hyphenated word on
-    # their own, so these have to be words.
-    chains = [[c] for c in CASES] + [["lAr"]] + [["lAr", c] for c in CASES]
-    chains += [["(s)I"]] + [["(s)I", c] for c in CASES_AFTER_3SG] + [["dIr"], ["dA", "kI"]]
-    for o in ("cI", "ncI"):
-        chains += [[o], [o, "(s)I"], [o, "dIr"], [o, "lAr"]] + [[o, c] for c in CASES]
-    hyphen_suffixes = sorted({realise(DUMMY[c], ch)[len(DUMMY[c]):] for c in CLASSES for ch in chains} - {""})
-    for w in hyphen_suffixes:
+    for w in fragments:
         if not accepted(w):
-            entries[w]
+            entries[w].add(NOSUGGEST)
     # abbreviations and Roman numerals, written in capitals (AMEA, SSR, XIX)
     abbrevs = sorted(w for w, (n, d, _, _, caps) in freq.items()
                      if n >= 20 and d >= 5 and len(w) >= 2 and caps >= 0.8 * n and set(w) <= LETTERS)
     for w in abbrevs:
-        entries[upper_az(w)]
+        entries[upper_az(w)].add(HYPHEN)
     for line in open(os.path.join(ROOT, "sources/abbreviations.txt"), encoding="utf-8"):
         line = line.split("#")[0].strip()
         if line:
-            entries[line]
+            entries[line] |= set() if line.endswith(".") else {HYPHEN}
 
-    write_aff(os.path.join(outdir, "az_AZ.aff"), end)
+    write_aff(os.path.join(outdir, "az_AZ.aff"), end, hyphen_suffixes)
     with open(os.path.join(outdir, "az_AZ.dic"), "w", encoding="utf-8") as out:
         out.write(f"{len(entries)}\n")
         for w in sorted(entries):
@@ -482,14 +500,18 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
           file=sys.stderr)
 
 
-def write_aff(path, end):
+def write_aff(path, end, hyphen_suffixes):
     lines = [
         "SET UTF-8",
         "LANG az_AZ",
         "FLAG long",
+        # for the hunspell command: keep BMT-nin and prof. whole, as
+        # LibreOffice does
+        "WORDCHARS -.",
         "TRY aəıilerndkmusyqtbgçzşhcvoüxpöfjğwAƏIİLERNDKMUSYQTBGÇZŞHCVOÜXPÖFJĞ",
         "KEY qüertyuiopöğ|asdfghjklıə|zxcvbnmçş",
         f"NEEDAFFIX {NEEDAFFIX}",
+        f"NOSUGGEST {NOSUGGEST}",
         "MAP 7",
         "MAP eə", "MAP iı", "MAP uü", "MAP oö", "MAP cç", "MAP sş", "MAP gğ",
         "",
@@ -508,6 +530,8 @@ def write_aff(path, end):
                 lines.append(f"SFX {flag} Y {len(es)}")
                 lines.extend(f"SFX {flag} 0 {e} ." for e in es)
                 lines.append("")
+    lines.append(f"SFX {HYPHEN} Y {len(hyphen_suffixes)}")
+    lines.extend(f"SFX {HYPHEN} 0 {e} ." for e in hyphen_suffixes)
     with open(path, "w", encoding="utf-8") as out:
         out.write("\n".join(lines) + "\n")
 

@@ -12,8 +12,11 @@ $(eval $(call gb_Dictionary_Dictionary,dict-az,dictionaries/az_AZ))
 $(eval $(call gb_Dictionary_add_root_files,dict-az,\
 	dictionaries/az_AZ/az_AZ.aff \
 	dictionaries/az_AZ/az_AZ.dic \
+	dictionaries/az_AZ/hyph_az_AZ.dic \
 	dictionaries/az_AZ/README_az_AZ.txt \
+	dictionaries/az_AZ/README_hyph_az_AZ.txt \
 	dictionaries/az_AZ/LICENSE_az_AZ.txt \
+	dictionaries/az_AZ/LICENSE_hyph_az_AZ.txt \
 ))
 
 # vim: set noet sw=4 ts=4:

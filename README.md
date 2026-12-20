@@ -1,7 +1,8 @@
 # hunspell-az
 
-A Hunspell spelling dictionary for Azerbaijani in the Latin alphabet, for
-LibreOffice and other programs that use Hunspell.
+A Hunspell spelling dictionary and hyphenation patterns for Azerbaijani in
+the Latin alphabet, for LibreOffice and other programs that use Hunspell
+and libhyphen.
 
 Until now there was no open Azerbaijani Hunspell dictionary.  The only open
 word list was the GNU Aspell Azerbaijani dictionary 0.02 (2004), 19,131
@@ -51,6 +52,18 @@ final letter, C and W for the two stems of a changing noun, V, D and E the
 same for verbs, HY for suffixes after a hyphen, NS for words that are never
 suggested and ZZ (NEEDAFFIX) for stems that never stand alone.
 
+## Hyphenation
+
+tools/hyphenation.py writes hyph_az_AZ.dic for libhyphen.  Words are
+hyphenated by syllables, and every syllable has one vowel: of the
+consonants between two vowels only the last goes to the next line (ki-tab,
+mək-təb, dost-luq, kont-rol), two vowels side by side are split
+(mü-əl-lim), no break falls among the consonants a word begins with
+(knyaz, struk-tur), and no syllable of one letter is left at either end
+(ai-lə).  The script checks its test words before it writes the file, and
+folds the patterns the way libhyphen's substrings.pl does (the output is
+the same).
+
 ## Building
 
 The Wikipedia dump is not in the repository:
@@ -61,13 +74,15 @@ https://dumps.wikimedia.org/azwiki/20261201/azwiki-20261201-pages-articles.xml.b
     python3 tools/build.py work/freq.tsv work/out
     python3 tools/evaluate.py work/out/az_AZ.aff work/out/az_AZ.dic work/freq.tsv sources/snowball-voc.txt
     python3 tools/check_hunspell.py work/out/az_AZ work/freq.tsv
+    python3 tools/hyphenation.py work/out
     python3 tools/package.py work/out
 
 Counting takes about two minutes and the build ten seconds.
 `build.py --why kitab,fikr` says why each word is in or out, and
 work/out/decisions.tsv has the same for every stem seen five times or
 more.  check_hunspell.py needs the hunspell command.  package.py copies
-the dictionary into libreoffice/az_AZ and writes dist/az_AZ-1.1.oxt,
+the dictionary and the hyphenation patterns into libreoffice/az_AZ and
+writes dist/az_AZ-1.2.oxt,
 which installs in LibreOffice through Tools > Extensions.
 
 ## LibreOffice
@@ -78,7 +93,8 @@ installer entries go into LibreOffice core, as for the Turkish dictionary.
 
 ## Licence
 
-GPL-2.0-or-later, as the Aspell word list it builds on.
+The dictionary is GPL-2.0-or-later, as the Aspell word list it builds on.
+The hyphenation patterns are MIT (libreoffice/az_AZ/LICENSE_hyph_az_AZ.txt).
 
 ## Sources
 

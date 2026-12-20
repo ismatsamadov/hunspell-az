@@ -16,11 +16,12 @@ from xml.dom import minidom
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "libreoffice", "az_AZ")
 FILES = ["META-INF/manifest.xml", "description.xml", "dictionaries.xcu",
-         "az_AZ.aff", "az_AZ.dic", "README_az_AZ.txt", "LICENSE_az_AZ.txt"]
+         "az_AZ.aff", "az_AZ.dic", "README_az_AZ.txt", "LICENSE_az_AZ.txt",
+         "hyph_az_AZ.dic", "README_hyph_az_AZ.txt", "LICENSE_hyph_az_AZ.txt"]
 
 
 def main(outdir, dist=os.path.join(ROOT, "dist")):
-    for name in ("az_AZ.aff", "az_AZ.dic"):
+    for name in ("az_AZ.aff", "az_AZ.dic", "hyph_az_AZ.dic"):
         shutil.copyfile(os.path.join(outdir, name), os.path.join(PKG, name))
     for name in FILES:
         if name.endswith((".xml", ".xcu")):

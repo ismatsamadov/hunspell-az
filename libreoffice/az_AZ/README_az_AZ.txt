@@ -1,6 +1,6 @@
 Azerbaijani spelling dictionary
 
-Version: 1.1 (2026-12-20)
+Version: 1.2 (2026-12-20)
 Source: https://github.com/ismatsamadov/hunspell-az
 
 For Azerbaijani in the Latin alphabet.  Nouns and verbs carry suffix rules
@@ -21,3 +21,6 @@ Kevin P. Scannell and Orkhan Jafarov
 
 License: GNU General Public License, version 2 or (at your option) any
 later version; see LICENSE_az_AZ.txt.
+
+The hyphenation patterns (hyph_az_AZ.dic) have their own README and
+licence: README_hyph_az_AZ.txt, LICENSE_hyph_az_AZ.txt (MIT).

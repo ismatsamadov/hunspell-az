@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://openoffice.org/extensions/description/2006" xmlns:d="http://openoffice.org/extensions/description/2006" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <version value="1.0" />
+    <identifier value="io.github.ismatsamadov.hunspell-az" />
+    <display-name>
+        <name lang="en-US">Azerbaijani spelling dictionary</name>
+        <name lang="az">Azərbaycan dilinin orfoqrafiya lüğəti</name>
+    </display-name>
+    <platform value="all" />
+    <dependencies>
+        <OpenOffice.org-minimal-version value="3.0" d:name="OpenOffice.org 3.0" />
+    </dependencies>
+    <publisher>
+        <name xlink:href="https://github.com/ismatsamadov/hunspell-az" lang="en-US">Ismat Samadov</name>
+    </publisher>
+    <extension-description>
+        <src xlink:href="README_az_AZ.txt" lang="en-US" />
+    </extension-description>
+</description>

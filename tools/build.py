@@ -196,6 +196,12 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
             proper_cache[stem] = n >= 3 and low <= 0.02 * n and caps < 0.5 * n
         return proper_cache[stem]
 
+    # endings only verbs take: present, past, perfect, converb, future,
+    # infinitive, negative present
+    def verbal_markers(stem, forms):
+        marks_ = {realise(stem, [m])[len(stem):] for m in ("(y)Ir", "dI", "mIş", "(y)Ib", "(y)AcAQ", "mAQ", "mIr")}
+        return {m for m in marks_ for f in forms if f[len(stem):].startswith(m)}
+
     # ---- verbs: the infinitive is attested and several other forms too.  A
     # verb's forms are often commoner than its infinitive (etdi, etmək), so
     # every reading counts here; the attested infinitive keeps this safe.
@@ -204,13 +210,26 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
         if len(stem) < 2:
             continue
         inf = realise(stem, ["mAQ"])
-        if inf not in aspell and count(inf) < 2:
-            continue
-        if len([f for f in forms if f != stem]) >= 3 or inf in aspell:
+        if inf in aspell or (count(inf) >= 2 and len(forms) - (stem in forms) >= 3):
             verbs.add(stem)
-    # et and get change to ed-, ged- before a vowel; ed and ged are not verbs
-    # of their own (edmək is a misspelling of etmək)
-    verbs = (verbs - {"ed", "ged"}) | {"et", "get"}
+    # a negative (yayımlanma-: yayımlanmamaq) or a stem with a buffer y
+    # (toplay-: toplayır) is a form of a shorter verb
+    verbs = {v for v in verbs if not (
+        (v[-2:] in ("ma", "mə") and v[:-2] in verbs)
+        or (v.endswith("y") and v[:-1] in verbs and v[-2] in VOWELS))}
+    # A verb of more than one syllable that ends in t writes d before a vowel
+    # (yarat-: yaratdı, yaradır, yaradılıb; eşit-: eşidir), and so do et and
+    # get.  One-syllable verbs keep t (tutur, çatır).  Taken from the corpus:
+    # the d-forms must be the commoner.  The d-stem is not a verb of its own.
+    def vowel_forms(stem):
+        return sum(n for f, n in verb_ev.get(stem, {}).items() if f[len(stem):len(stem) + 1] in VOWELS)
+
+    t_to_d = {"et", "get"}
+    for v in verbs:
+        if v.endswith("t") and sum(ch in VOWELS for ch in v) >= 2 \
+                and vowel_forms(v[:-1] + "d") > vowel_forms(v):
+            t_to_d.add(v)
+    verbs = (verbs - {v[:-1] + "d" for v in t_to_d}) | {"et", "get"}
 
     # ---- nouns and other nominals
     why = {}  # stem -> why it is in or out, for --why and decisions.tsv
@@ -244,6 +263,8 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
             why[stem] = f"noun: a name, {n}x in {docs} articles"
         elif stem in aspell and n:
             why[stem] = "noun: in the Aspell list"
+        elif stem == "deyil":
+            why[stem] = "noun: takes the copula (deyildir, deyilsə)"
         else:
             why[stem] = "out: too little evidence"
         if why[stem].startswith("noun"):
@@ -283,8 +304,46 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
             keep.add(s)
         return keep
 
+    # ---- verbs with a rare infinitive but many other forms, with the endings
+    # only verbs take (dərinləşir, dərinləşib, dərinləşdi, dərinləşmiş).  Only
+    # forms that no known noun or verb gives count: dilin and dilə are forms of
+    # the noun dil, toplayır of topla, öldürürdü of öldür.
+    d_stems = {v[:-1] + "d" for v in t_to_d}
+    rare_infinitive = set()
+    verb_why = {}
+
+    def known_gives(w):
+        for i in range(2, len(w)):
+            u, e = w[:i], w[i:]
+            cls = word_class(u)
+            if cls and ((u in nouns and e in end["N"][cls]) or (u in verbs and e in end["V"][cls])
+                        or (u in d_stems and e[:1] in VOWELS and e in end["V"][cls])):
+                return True
+        return False
+
+    for stem, forms in verb_ev.items():
+        if stem in verbs or stem in d_stems or len(stem) < 3 or stem in fragments or stem in stop:
+            continue
+        if len(forms) < 8:
+            continue
+        others = [f for f in forms if f != stem and not known_gives(f)]
+        markers = verbal_markers(stem, others)
+        verb_why[stem] = (f"{len(others)} forms no known word gives ({sum(forms[f] for f in others)}x), "
+                          f"{'mostly' if mostly_lower(others) else 'not mostly'} lower case, "
+                          f"verb endings {sorted(markers)}")
+        if len(others) >= 8 and sum(forms[f] for f in others) >= 20 and mostly_lower(others) \
+                and len(markers) >= 3:
+            rare_infinitive.add(stem)
+    verbs |= rare_infinitive
+
     nouns = drop_misspelt(nouns, "N")
     verbs = drop_misspelt(verbs, "V")
+    # the d-stem of a t-verb is not a noun (yarad, though the Aspell list has it)
+    for v in t_to_d:
+        d = v[:-1] + "d"
+        if d in nouns:
+            nouns.discard(d)
+            why[d] = f"out: the stem of {v} before a vowel"
 
     # ---- typos: a rare stem one letter away from a word at least 300 times
     # more frequent (Azərbayacan for Azərbaycan), unless a checked list has it
@@ -317,6 +376,23 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
 
     typos = {s for s in nouns if typo(s)}
     nouns -= typos
+    # a verb found from its forms is dropped when most of them are typos of
+    # far commoner words (ounur, ounub for olunur, olunub)
+    def typo_form(f):
+        keys = {f} | {f[:i] + f[i + 1:] for i in range(len(f))}
+        near = set().union(*(by_deletion.get(k, ()) for k in keys))
+        return any(one_edit(f, w) and count(w) >= 100 * max(count(f), 1) for w in near)
+
+    def typo_verb(v):
+        forms = {f: n for f, n in verb_ev.get(v, {}).items() if f != v}
+        return sum(n for f, n in forms.items() if typo_form(f)) >= 0.5 * sum(forms.values())
+
+    for v in rare_infinitive:
+        # not typo(v): a bare verb stem is rare, and one letter off a word
+        # it often is (sürətlən, sürətlə)
+        if typo_verb(v):
+            verbs.discard(v)
+            verb_why[v] += "; dropped: its forms are typos"
     for s in typos:
         why[s] = "out: a typo of a far commoner word"
     with open(os.path.join(outdir, "dropped-typos.tsv"), "w", encoding="utf-8") as out:
@@ -347,13 +423,18 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
     # starting with a consonant (çörək, et) or only those starting with a
     # vowel (çörəy-, ed-)
     takes = defaultdict(set)  # stem -> {(kind, part)}
+    passives = {passive_stem(v) for v in verbs} | {passive_stem(v[:-1] + "d") for v in t_to_d}
     for v in verbs:
-        if v in ("et", "get"):
+        if v in t_to_d:
+            d = v[:-1] + "d"
             takes[v].add(("V", "cons"))
-            takes[v[:-1] + "d"].add(("V", "vow"))
+            takes[d].add(("V", "vow"))
+            p = passive_stem(v) if v in ("et", "get") else passive_stem(d)
         else:
             takes[v].add(("V", "all"))
-        takes[passive_stem(v)].add(("V", "all"))
+            p = passive_stem(v)
+        if v not in passives:  # no passive of a passive (aydınlaşdırıl-ın)
+            takes[p].add(("V", "all"))
     for s in nouns:
         if s in alternating:
             takes[s].add(("N", "cons"))
@@ -491,9 +572,10 @@ def main(freq_path, outdir, english_path="/usr/share/dict/words", why_words=()):
     for w in why_words:
         w = lower_az(w)
         print(f"{w}: {count(w)}x; {why.get(w, 'not a noun candidate')}; "
-              f"verb={'yes' if w in verbs else 'no'}; aspell={'yes' if w in aspell else 'no'}; "
+              f"verb={'yes' if w in verbs else 'no'}"
+              f"{' (' + verb_why[w] + ')' if w in verb_why else ''}; aspell={'yes' if w in aspell else 'no'}; "
               f"forms={sorted(ev.get(('N', w), {}).items(), key=lambda kv: -kv[1])[:12]}")
-    print(f"verbs={len(verbs)} nouns={len(nouns)} typos dropped={len(typos)} "
+    print(f"verbs={len(verbs)} (t to d: {len(t_to_d)}) nouns={len(nouns)} typos dropped={len(typos)} "
           f"inflected forms dropped={len(inflected_stems)} alternating={len(alternating)} "
           f"plain words={len(extra)} hyphen suffixes={len(hyphen_suffixes)} "
           f"abbreviations={len(abbrevs)} entries={len(entries)}",

@@ -37,10 +37,12 @@ converbs, the infinitive with its cases).
 tools/build.py picks the stems.  Every word form of the corpus is credited
 to its likeliest stem, the one seen most often on its own.  A noun needs
 to be seen bare and with suffixes, more often for short stems; a verb needs
-its infinitive and other forms.  Stems that are only misspellings, typos,
+its infinitive and other forms, or many forms with endings only verbs take
+that no known word explains (dərinləşir, dərinləşib, dərinləşmiş).  Stems that are only misspellings, typos,
 inflected forms of a shorter stem or fragments of a suffix are dropped.
 Nouns whose last syllable changes before a vowel get two stems (çörək,
-çörəy-; fikir, fikr-), as do et and get (ed-, ged-).  Names keep their
+çörəy-; fikir, fikr-), as do et and get (ed-, ged-) and verbs of more than
+one syllable that end in t (yarat-, yarad-: yaratdı, yaradır, yaradılıb).  Names keep their
 capital.  Abbreviations take the suffixes written after a hyphen
 (BMT-nin, XIX-cu).
 
@@ -65,7 +67,7 @@ Counting takes about two minutes and the build ten seconds.
 `build.py --why kitab,fikr` says why each word is in or out, and
 work/out/decisions.tsv has the same for every stem seen five times or
 more.  check_hunspell.py needs the hunspell command.  package.py copies
-the dictionary into libreoffice/az_AZ and writes dist/az_AZ-1.0.oxt,
+the dictionary into libreoffice/az_AZ and writes dist/az_AZ-1.1.oxt,
 which installs in LibreOffice through Tools > Extensions.
 
 ## LibreOffice

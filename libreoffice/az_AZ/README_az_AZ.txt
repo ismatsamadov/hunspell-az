@@ -1,13 +1,13 @@
 Azerbaijani spelling dictionary
 
-Version: 1.0 (2026-12-20)
+Version: 1.1 (2026-12-20)
 Source: https://github.com/ismatsamadov/hunspell-az
 
 For Azerbaijani in the Latin alphabet.  Nouns and verbs carry suffix rules
 for the plural, possessive, case and copula endings and for the verb forms,
 in both vowel harmonies, so one stem covers its inflected forms.  Stems that
 change before a vowel are handled too (çörək - çörəyi, fikir - fikri,
-et - edir).
+et - edir, yarat - yaradır).
 
 The stems come from the GNU Aspell Azerbaijani word list, from the words of
 the Azerbaijani Wikipedia (dump of 2026-12-01) and from the Snowball

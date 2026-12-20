@@ -28,6 +28,9 @@ PROBES = [
     ("nin", True), ("lar", True), ("sosial-iqtisadi", True),
     ("tehsil", False), ("kitabılar", False), ("etmisdir", False), ("edmək", False),
     ("azerbaycan", False), ("həyati", True), ("çəkilişidir", True),
+    ("yaradır", True), ("yaradılıb", True), ("yaratdı", True), ("yaratır", False), ("yaratılıb", False),
+    ("eşidir", True), ("eşitir", False), ("tutur", True), ("sürətlənib", True), ("dərinləşir", True),
+    ("deyildir", True), ("ounur", False),
 ]
 
 
